@@ -221,6 +221,7 @@ def handover_snapshot():
         "named_points": state.named_points if state.game["ranking_loaded"] else None,
         "unsaved_rounds": state.unsaved_rounds,
         "unsaved_cards": state.unsaved_cards,
+        "recent_results": list(state.recent_results),
     }
 
 
@@ -324,6 +325,10 @@ def take_over(handed):
             mine["points"] = round(mine["points"] + player["points"] - 10, 2)
         if player["name"]:
             state.saved_ids.add(player_id)
+
+    # The last hour's results. We may have read some of the same rounds from the database already.
+    # A server from before the last hour's leaderboard sends none.
+    leaderboard.merge_results(handed.get("recent_results", []))
 
     known = {log["started_at"] for log in state.unsaved_rounds}
     state.unsaved_rounds.extend(log for log in handed["unsaved_rounds"] if log["started_at"] not in known)

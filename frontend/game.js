@@ -13,7 +13,8 @@ const FIELD_COLOR = getComputedStyle(document.documentElement).getPropertyValue(
 let board;
 let game = null;  // the latest public message: the state of the shared game
 let me = null;  // the latest private message: this player's name, points and shares
-let leaderboard = { top: [], around_me: [] };  // the latest leaderboard message: the top players, and the players around us if we're below them
+let leaderboard = { top: [], around_me: [], hour: null };  // the latest leaderboard message: the top players, the players around us if we're below them, and the last hour's top players (null if too few played)
+let leaderboardView = "hour";  // which leaderboard we show: "hour" (what players made in the last 60 minutes) whenever there is one, or "overall"
 let queue = [];  // ball positions waiting until their frame is due, each [frame, x, y]
 let dropStart = null;  // on our clock, the moment the ball dropped
 let shownFrame = null;  // the frame of the ball position on screen right now (null between drops)
@@ -302,8 +303,18 @@ document.getElementById("claim").onsubmit = async (event) => {
   }
 };
 
-// The top players, then, if we're ranked below them, a "…" gap and the players around us.
+// The leaderboard we've chosen with the buttons in its heading. "last 60 min" is the top
+// players by what they made in the last hour, and only the top: the server sends it only while
+// at least 10 named players have played in that time, and otherwise we show "overall" with no
+// buttons. "overall" is the top players by points, then, if we're ranked below them, a "…" gap
+// and the players around us.
 function showLeaderboard() {
+  const hour = leaderboardView === "hour" && leaderboard.hour !== null;
+  const views = document.getElementById("leaderboard-views");
+  views.hidden = leaderboard.hour === null;
+  for (const button of views.querySelectorAll("button")) {
+    button.classList.toggle("chosen", button.dataset.view === (hour ? "hour" : "overall"));
+  }
   // A row starts with its rank, e.g. "45.", in a column of its own (empty for the gap).
   const newRow = (rank) => {
     const row = document.createElement("li");
@@ -319,7 +330,8 @@ function showLeaderboard() {
     const points = document.createElement("span");
     name.className = "name";
     name.textContent = entry.name ?? "you";  // we're ranked even before claiming a name
-    points.textContent = entry.points.toFixed(2);  // always two decimal places, e.g. 10.00
+    // Always two decimal places, e.g. 10.00. What a player made in the last hour has its sign, e.g. +3.25 or -1.50.
+    points.textContent = (hour && entry.points > 0 ? "+" : "") + entry.points.toFixed(2);
     points.className = "points";
     row.append(name);
     if (entry.me) {
@@ -339,19 +351,23 @@ function showLeaderboard() {
         rename.onclick = openNameDialog;
         row.append(rename);
       }
-      // And, named or not, a small reset button just left of the points. It asks first
-      // when there's something to lose (see askToReset()).
-      const reset = document.getElementById("reset-icon").content.firstElementChild.cloneNode(true);
-      reset.onclick = () => askToReset(document.getElementById("leaderboard-error"));
-      points.prepend(reset);
+      // And, named or not, a small reset button just left of the points, on the overall
+      // leaderboard, whose points it resets. It asks first when there's something to lose
+      // (see askToReset()).
+      if (!hour) {
+        const reset = document.getElementById("reset-icon").content.firstElementChild.cloneNode(true);
+        reset.onclick = () => askToReset(document.getElementById("leaderboard-error"));
+        points.prepend(reset);
+      }
     }
     row.append(points);
     return row;
   };
-  const rows = leaderboard.top.map(toRow);
-  const aroundMe = leaderboard.around_me;
+  const top = hour ? leaderboard.hour : leaderboard.top;
+  const aroundMe = hour ? [] : leaderboard.around_me;
+  const rows = top.map(toRow);
   // Only show the gap if some ranks really are skipped (not when we're 11th or 12th).
-  if (aroundMe.length > 0 && aroundMe[0].rank > leaderboard.top.length + 1) {
+  if (aroundMe.length > 0 && aroundMe[0].rank > top.length + 1) {
     const gap = newRow(null);
     gap.className = "gap";
     gap.append("…");
@@ -359,10 +375,14 @@ function showLeaderboard() {
   }
   rows.push(...aroundMe.map(toRow));
   // The rank column is as wide as the longest rank shown, so every name starts at the same place.
-  const ranks = [...leaderboard.top, ...aroundMe].map((entry) => String(entry.rank).length);
+  const ranks = [...top, ...aroundMe].map((entry) => String(entry.rank).length);
   const list = document.getElementById("leaderboard");
   list.style.setProperty("--rank-digits", Math.max(1, ...ranks));
   list.replaceChildren(...rows);
+}
+
+for (const button of document.querySelectorAll("#leaderboard-views button")) {
+  button.onclick = () => { leaderboardView = button.dataset.view; showLeaderboard(); };
 }
 
 // Our best single round, above the leaderboard, drawn by card.js. The server only makes a

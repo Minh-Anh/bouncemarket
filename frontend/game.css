@@ -161,7 +161,17 @@ dialog p { margin-bottom: 8px; }
 #reset-cancel, #claim-cancel { background: #333; color: var(--text); }
 #reset-confirm, #claim-confirm { background: var(--accent); color: #111; font-weight: bold; }
 
-#leaderboard .gap { color: var(--muted); }  /* the "…" between the top 10 and the rows around you */
+#leaderboard .gap { color: var(--muted); }
+
+/* The two buttons in the leaderboard's heading, "last 60 min" and "overall": plain grey
+   words, with the one shown in the row's yellow. */
+#leaderboard-views { display: flex; gap: 10px; }
+#leaderboard-views button {
+  padding: 0; border: none; background: none; font: inherit; font-size: 13px; font-weight: bold;
+  color: var(--muted); cursor: pointer;
+}
+#leaderboard-views button:hover { color: var(--text); }
+#leaderboard-views button.chosen { color: var(--accent); cursor: default; }  /* the "…" between the top 10 and the rows around you */
 
 /* The banner the owner can put up before a system update (see showNotice()), above the game.
    Unlike the rest of the page it isn't lowercase: it's the site speaking, not the game.

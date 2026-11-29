@@ -48,6 +48,7 @@ Set in the environment (in `.env` on your own computer, in the dashboard on Rend
 | `ADMIN_KEY` | Optional. The owner's key for the routes under `/admin/` (see [Moderating names](../docs/moderation.md)). |
 | `PUBLIC_URL` | The address the site is reached at, for [handovers](../docs/deploys.md). Render sets `RENDER_EXTERNAL_URL`, which does as well. |
 | `PORT` | The port to listen on. 8000 unless set; Render sets it. |
+| `HOUR_MIN_PLAYERS` | How many named players must have played in the last hour for the "last 60 min" leaderboard to show. 10 unless set; set it to 1 to see it on your own computer. |
 | `MAX_STREAMS`, `MAX_STREAMS_PER_ADDRESS`, `MAX_BUYS_PER_ADDRESS`, `RESET_COOLDOWN_SECONDS`, `MAX_RESETS_PER_ADDRESS`, `MAX_NEW_GUESTS_PER_ADDRESS` | See [Limits](../docs/limits.md). |
 
 `app.py` also takes `--gravity`, `--bounce` and `--nudge` (see [Tuning the physics](../docs/how-it-works.md#tuning-the-physics)). Every other number is a constant in `config.py` or, for the rules of the game, in `game/`.

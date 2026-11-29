@@ -12,15 +12,15 @@ from bouncemarket.web import admin, pages, play, share
 
 @contextlib.asynccontextmanager
 async def lifespan(app):
-    """When the server starts: load the leaderboard, start saving the round log and the cards,
-    and either wait to be handed the game by the server before us (see handover.py) or,
+    """When the server starts: load the leaderboard and the last hour's rounds, start saving the
+    round log and the cards, and either wait to be handed the game by the server before us (see handover.py) or,
     if there isn't one, start the round loop and the broadcaster straight away, even if the
     leaderboard takes a few tries to load.
 
     When it stops: if it still has the game, try once more to hand it to a new server, then
     save what is left to save.
     """
-    jobs = [leaderboard.load_ranking(), cards.load_card_holders(), round_log.save_rounds_forever(), cards.save_cards_forever(), limits.log_streams()]
+    jobs = [leaderboard.load_ranking(), leaderboard.load_last_hour(), cards.load_card_holders(), round_log.save_rounds_forever(), cards.save_cards_forever(), limits.log_streams()]
     tasks = [asyncio.create_task(job) for job in jobs]
     predecessor = await handover.find_predecessor()
     if predecessor:

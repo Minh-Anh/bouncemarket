@@ -84,6 +84,12 @@
       <div class="panel">
         <div class="panel-head">
           <h2>leaderboard</h2>
+          <!-- Which leaderboard to show: what players made in the last hour, or their points
+               overall. Shown only while at least 10 named players have played in the last hour. -->
+          <div id="leaderboard-views" hidden>
+            <button type="button" data-view="hour">last 60 min</button>
+            <button type="button" data-view="overall">overall</button>
+          </div>
         </div>
         <ol id="leaderboard"></ol>
         <p class="muted" id="leaderboard-error"></p>

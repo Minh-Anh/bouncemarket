@@ -56,10 +56,13 @@ STREAM_LOG_SECONDS = 60  # how often the log says who has many pages open and wh
 # The leaderboard.
 LEADERBOARD_SIZE = 10
 NEIGHBORS = 2  # a player ranked below the top 10 also sees this many players either side of them
+HOUR_SECONDS = 3600  # the last hour's leaderboard ranks what players made in this long
+HOUR_MIN_PLAYERS = int(os.environ.get("HOUR_MIN_PLAYERS", 10))  # and is shown only if at least this many named players played in it. Set it to 1 to see it when running locally
 
 # The database.
 PAGE_SIZE = 1000  # the most rows Supabase returns from one request, unless its settings say otherwise
 UNSAVED_ROUNDS_KEPT = 20  # if the database can't be reached, this many rounds wait in memory, and older ones are dropped
+IDS_PER_READ = 100  # the most players asked about in one read from the database, so the request's address stays short (see read_in())
 KEYS_PER_REQUEST = 500  # the most players whose keys (see player_keys) are asked for in one request to the database
 
 # The best-round card: each player's best single round, which they can share. See

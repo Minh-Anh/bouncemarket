@@ -74,7 +74,7 @@ async def events(request):
         state.streams[queue] = player_id
         try:
             yield streams.sse("me", player)
-            yield leaderboard.leaderboard_message(player)
+            yield leaderboard.leaderboard_message(player, player_id)
             if player_id in state.best_rounds:
                 yield cards.card_message(state.best_rounds[player_id], fresh=False)
             yield broadcast.catch_up()
@@ -267,7 +267,7 @@ async def reset_points(request):
     if not player["name"]:
         # A guest has nothing saved in the database, and is on no leaderboard but their own,
         # so only their own pages need a new one.
-        streams.send_to_player(player_id, leaderboard.leaderboard_message(player))
+        streams.send_to_player(player_id, leaderboard.leaderboard_message(player, player_id))
         return JSONResponse(player)
     state.named_points[player["name"]] = 10
     leaderboard.publish_leaderboard()

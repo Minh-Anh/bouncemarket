@@ -94,8 +94,11 @@ def settle():
     """
     bucket = state.game["bucket"]
     rows = []
+    results = {}  # what each player who bought made or lost, for the last hour's leaderboard
     for player_id, player in state.players.items():
         payout = player["shares"][bucket]
+        if player["spent"] > 0:
+            results[player_id] = round(payout - player["spent"], 2)
         if player["name"] and player["spent"] > 0:
             rows.append({"id": player_id, "name": player["name"], "points": round(player["points"] + payout, 2)})
         player["last_won"] = round(payout - player["spent"], 2)
@@ -103,6 +106,7 @@ def settle():
         player["shares"] = {"left": 0, "right": 0}
         player["spent"] = 0
 
+    leaderboard.note_results(results, state.game["started_at"], state.game["started_at"] + len(state.game["path"]) * physics.FRAME_SECONDS)
     state.game["shares"] = {"left": 0, "right": 0}
     state.game["last_bucket"] = bucket
     state.recent_buys.clear()  # nobody can buy between rounds, so nothing in it is still in the last second

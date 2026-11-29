@@ -159,6 +159,8 @@ async def admin_rename(request):
         points = state.named_points.pop(old_name, row["points"])
         state.named_points[new_name] = points
         state.saved_ids.add(row["id"])
+        if row["id"] in state.hour_names:
+            state.hour_names[row["id"]] = new_name  # for the last hour's leaderboard, while they aren't in memory
         moderated(row["id"], row)
     leaderboard.publish_leaderboard()
     cards_renamed = await cards.rename_cards(row["id"], new_name)

@@ -50,6 +50,7 @@ game = {
     "positions": {},  # each name's index in "ranking", so a player can be found quickly
     "minus_points": [],  # minus each player's points, in "ranking" order, so it ascends for bisect
     "ranking_loaded": False,  # whether load_ranking() has read the whole players table yet
+    "hour_top": None,  # the last hour's top named players, most made first, or None if too few played (see rank_last_hour())
     "update_at": None,  # when the owner has announced a system update for (see admin_notice()), or None
     "card_holders_loaded": False,  # whether load_card_holders() has read the best_rounds table yet
 }
@@ -68,6 +69,16 @@ players = {}
 # Every named player's points, {name: points}, for the leaderboard. Loaded from the database
 # when the server starts, then updated here whenever a named player's points change.
 named_points = {}
+
+# What each player made or lost (payout minus what they paid) in every round they bought in,
+# over the last hour, oldest first, as (landed at, round started at to the millisecond,
+# player_id, profit), both in seconds since 1970, for the last hour's leaderboard. Read from the
+# round log when the server starts (see load_last_hour()), and handed over in an update.
+# hour_profit is it added up per player, {player_id: profit}, made afresh by add_up_last_hour()
+# after every round. hour_names is the name of each player load_last_hour() found in it.
+recent_results = collections.deque()
+hour_profit = {}
+hour_names = {}
 
 # The id of every player who has a row in the database: read by load_ranking() when the server
 # starts, and added to whenever a player claims a name. Once the whole table has been read,
