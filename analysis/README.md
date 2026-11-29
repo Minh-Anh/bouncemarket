@@ -34,6 +34,9 @@ The copy holds each round's path, buys (with each player's key, not their id), r
 | `buffered FILE NAMES` | Whether players lean towards what the buffered frames show, beyond a control of frames not yet sent to anyone. |
 | `lookahead FILE NAMES` | An earlier, cruder test of the same: whether a player's side follows the ball's sideways movement over the next frames more than the last. |
 | `timing FILE NAMES` | From the timing log: how long a broadcast takes to reach every page; the opening race with each player's place in the send order taken out; how fast each player answers broadcasts, and about how many pages they keep open; and profit by how fast a buy answered. |
+| `race_hourly FILES NAMES [HOURS]` | The race after each broadcast, period by period: what each player made a round, how often they bought first after an early broadcast, how long after the broadcast was made their buy came, and about how many pages they keep open. FILES is one or more copies, comma-separated. |
+| `fanout FILE` | How long the server takes to write each broadcast to every page, by hour and by commit. |
+| `bandwidth FILE [SINCE]` | What one page is sent a round, an hour and a month, and how many pages a lower limit on pages per address would cut, at least. |
 | `replay_check FILE` | Whether the last 60 rounds replay exactly from their `start_x`. |
 
 ## Rounds played by older code

@@ -229,3 +229,6 @@ names*.json
 # uv's lock file. Render turns uv on for a service whose repository has one, and this app is
 # built there with pip from requirements.txt (see render.yaml), so the lock stays local.
 uv.lock
+
+# Notes and scripts kept out of the public repository
+analysis/private/

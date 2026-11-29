@@ -15,6 +15,6 @@
 **The data**
 
 - [The round log](round-log.md): what is saved of every round, how it is packed, and reading it back.
-- [What players are doing](player-study.md): two studies of the round log.
+- [What players are doing](player-study.md): studies of the round log: the kinds of trader, the timing log, the race after each broadcast, people and scripts, and bandwidth.
 
 Each folder's README says what is in it: [the server](../bouncemarket/README.md), [the pages](../frontend/README.md), [the database](../db/README.md), [the analysis](../analysis/README.md) and [the tests](../tests/README.md).
