@@ -7,6 +7,13 @@ counterparty) that arrived at frames < f + d, minus this player's own buys from 
 past close_frame couldn't have been made: they're left out of every column, so each column
 compares the same buys. Also: how much of the edge is gone within each delay.
 
+From rules version 5 the buys are cleared in batches (pricing.BATCH_FRAMES frames), so the
+buy made d frames later joins the batch of frame f + d, and is charged that batch's price worked
+out again with it in it (pricing.batch_costs()): the net before that batch, and that batch's
+shares on each side, both without this player's own buys from index i on, as above, and then
+this share added. Everyone else's buys, the counterparty's included, stay where they were. A
+delay that stays inside the buy's own batch changes nothing but the player's own buys.
+
     uv run -m analysis.delay rounds.pkl foob,martin
 """
 import bisect
@@ -15,6 +22,7 @@ import pickle
 import sys
 
 from analysis import reader
+from bouncemarket.game import pricing
 
 d = pickle.load(open(sys.argv[1], "rb"))
 rows, names = d["rows"], d["names"]
@@ -44,6 +52,17 @@ for g, keys in groups.items():
         own_cum = [0]
         for o in own:
             own_cum.append(own_cum[-1] + o[2])
+        batched = reader.rules(r) >= 5
+        if batched:
+            # The shares bought in each batch, every buy's batch, and the player's own buys by batch.
+            counts = collections.defaultdict(lambda: {"left": 0, "right": 0})
+            for e in events:
+                counts[pricing.batch_of(e[0])][e[3]] += 1
+            event_batches = [pricing.batch_of(e[0]) for e in events]  # in order, as events are in frame order
+            own_batches = [pricing.batch_of(o[1]) for o in own]
+            own_left = [0]
+            for o in own:
+                own_left.append(own_left[-1] + (o[2] > 0))
         for idx, (j, f, sg) in enumerate(own):
             if f + DELAYS[-1] >= close:
                 continue
@@ -54,6 +73,17 @@ for g, keys in groups.items():
             for dly in DELAYS:
                 if dly == 0:
                     cost = price
+                elif batched:
+                    batch = pricing.batch_of(f + dly)
+                    # the player's own buys from this one on: those in earlier batches, then in this one
+                    a = max(idx, bisect.bisect_left(own_batches, batch))
+                    c = max(a, bisect.bisect_right(own_batches, batch))
+                    net = cum[bisect.bisect_left(event_batches, batch)] - (own_cum[a] - own_cum[idx])
+                    shares = dict(counts[batch])
+                    shares["left"] -= own_left[c] - own_left[a]
+                    shares["right"] -= (c - a) - (own_left[c] - own_left[a])
+                    shares[side] += 1
+                    cost = pricing.batch_costs(net, shares["left"], shares["right"])[side]
                 else:
                     net_all = cum[bisect.bisect_left(frames, f + dly)]
                     mine_after = own_cum[bisect.bisect_left(own_frames, f + dly)] - own_cum[idx]

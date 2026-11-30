@@ -11,7 +11,6 @@ import gzip
 import sys
 
 from analysis import reader
-from bouncemarket.game import counterparty
 
 COLUMNS = [
     "round",  # the round's id in the rounds table
@@ -20,15 +19,19 @@ COLUMNS = [
     "buy",  # 0 for the first buy of the round, 1 for the next, and so on
     "player",  # the player's key in the player_keys table
     "name",  # their name, if they have claimed one
-    "frame",  # the server's frame when it took the buy, at 60 frames a second
+    "frame",  # the server's frame when it took the buy, at 60 frames a second; from rules version 5, when the buy arrived, which decides its batch
     "seen_frame",  # the frame the player's page said it was showing; empty if it didn't say
     "side",  # the side bought
-    "price",  # the price paid
+    "price",  # the price paid; from rules version 5, what every share on that side in its batch paid
     "points",  # the player's points just before the buy
     "x", "y", "vx", "vy",  # the ball at "frame": position in pixels, velocity in pixels a second
     "seen_x", "seen_y", "seen_vx", "seen_vy",  # the same at "seen_frame": what the player was looking at
-    "players_left", "players_right",  # shares all players had bought on each side this round, before this buy
-    "bot_left", "bot_right",  # shares the counterparty had bought on each side by this frame
+    # The shares in the price the buy was charged against (see reader.shares_before()). Up to rules
+    # version 4, every player buy before this one, and every counterparty buy up to its frame. From
+    # 5, the shares of the batches cleared before this buy's own: what its buyer had been shown.
+    # The buys of its own batch, which also set its price, aren't in them.
+    "players_left", "players_right",  # shares all players had bought on each side this round
+    "bot_left", "bot_right",  # shares the counterparty had bought on each side
     "close_frame",  # the frame betting closed at
     "bucket",  # where the ball landed
     "won",  # 1 if this share paid out, 0 if not
@@ -56,11 +59,9 @@ def buy_lines(entry, name_by_key):
     Also counts the buys whose price isn't what today's rules would have charged."""
     lines = []
     odd_prices = 0
-    player_shares = {"left": 0, "right": 0}
-    for number, (frame, seen_frame, key, side, price, points) in enumerate(entry["buys"]):
-        bot_shares = counterparty.shares_by_frame(entry["bot_buys"], frame)
-        expected = entry["prices_for"](player_shares["left"] + bot_shares["left"], player_shares["right"] + bot_shares["right"])
-        odd_prices += expected[side] != price
+    rebuilt = zip(entry["buys"], reader.charged(entry), reader.shares_before(entry))
+    for number, ((frame, seen_frame, key, side, price, points), expected, (player_shares, bot_shares)) in enumerate(rebuilt):
+        odd_prices += expected != price
         won = side == entry["bucket"]
         lines.append([
             entry["id"], entry["started_at"], entry["commit_id"], number, key, name_by_key.get(key, ""),
@@ -70,7 +71,6 @@ def buy_lines(entry, name_by_key):
             entry["close_frame"], entry["bucket"], int(won), round(won - price, 2),
             *timing_cells(entry, number),
         ])
-        player_shares[side] += 1
     return lines, odd_prices
 
 

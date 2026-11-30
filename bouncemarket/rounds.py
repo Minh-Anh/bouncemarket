@@ -5,8 +5,8 @@ import time
 
 import httpx
 
-from bouncemarket import cards, config, leaderboard, players, role, round_log, state, streams
-from bouncemarket.game import board, counterparty, physics
+from bouncemarket import cards, config, leaderboard, market, players, role, round_log, state, streams
+from bouncemarket.game import board, counterparty, physics, pricing
 
 # Where each ball drops from comes from the operating system's randomness, which can't be
 # predicted. Python's own random numbers (a Mersenne Twister) can: anyone who sees enough of
@@ -42,7 +42,10 @@ async def run_rounds():
             last_row_frame = next(i for i, (x, y) in enumerate(path) if y > board.LAST_ROW_Y)
             # Pages see BUFFER_FRAMES ahead, so betting closes that long before the ball
             # passes the last row. Nobody can bet after seeing which side of the divider it took.
-            close_frame = max(0, last_row_frame - config.BUFFER_FRAMES)
+            # And it closes at the end of a batch (see batch_costs()), up to 5 frames sooner, so
+            # that the last batch is as long as any other: a shorter one would be over before
+            # most players could answer the price the batch before it left.
+            close_frame = max(0, pricing.batch_of(last_row_frame - config.BUFFER_FRAMES) * pricing.BATCH_FRAMES)
             state.game.update(
                 dropping=True,
                 started_at=time.time(),
@@ -58,6 +61,8 @@ async def run_rounds():
                 counterparty=counterparty.Counterparty(path, close_frame, start_x),
                 sent_frames=0,
                 buys=[],
+                orders=[],
+                cleared_frame=0,
                 broadcasts=[],
                 buy_timing=[],
             )
@@ -65,6 +70,7 @@ async def run_rounds():
         await asyncio.sleep(max(0, state.game["started_at"] + len(state.game["path"]) * physics.FRAME_SECONDS - time.time()))
         if not await role.still_ours():
             return  # the new server has the round now, and pays it out
+        market.tell(market.clear_due())  # betting closed a moment ago, so this is every batch not cleared yet
         rows = settle()
         cards.new_best_rounds()
         log = round_log.entry()
@@ -88,7 +94,7 @@ async def run_rounds():
 def settle():
     """Pay 1 point for every share on the bucket the ball landed in, and tell each page its result.
 
-    Players paid for their shares when they bought them. The counterparty is on the other
+    Players paid for their shares when their batch was cleared. The counterparty is on the other
     side of every share: it kept what players paid, and it pays out the winners.
     Returns the database rows that need saving: the named players who played this round.
     """

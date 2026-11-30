@@ -1,6 +1,6 @@
 # Limits
 
-What stops one computer slowing the game for everyone, or turning free points into real ones. The code is in `bouncemarket/limits.py`, and in `buy()` and `reset_points()` in `bouncemarket/web/play.py`.
+What stops one computer slowing the game for everyone, or turning free points into real ones. The code is in `bouncemarket/limits.py`, in `buy()` and `reset_points()` in `bouncemarket/web/play.py`, and for batches in `bouncemarket/market.py`.
 
 ## Limits on open pages
 
@@ -37,3 +37,18 @@ Four limits make that slow and costly, all settable as environment variables on 
 The address is worked out as for the [limits on open pages](#limits-on-open-pages), and with none to go by (as on your own computer) only the limits for each player apply. A player's last reset goes with them when the game moves to a new server; the counts for each address start afresh.
 
 Someone with many internet addresses can still get round all four, but each address then brings only so many free points an hour.
+
+## Buys cleared in batches
+
+On 29 November 2026 free points were still being turned into real ones, as fast as the limits above let them be made. Guests, a few hundred over an afternoon, each bought a burst of shares on one side at no particular moment, and one player bought the other side a few thousandths of a second later, nearly every time before any broadcast could have shown the move. The guests' 10 free points each ended up, almost to the point, in that player's balance.
+
+With every buy charged the moment it arrived, what a push cost was exactly what buying it back gained, so whoever knew a push was coming collected it. From 0.50 a side, 5 Right cost 0.52, 0.55, 0.59, 0.62 and 0.66, 2.94 points; 5 Left straight after, back to 0.50, cost 0.34, 0.38, 0.41, 0.45 and 0.48, 2.06. On an even chance each set of five is worth 2.50, so 0.44 points went from one to the other, and only someone who knew the push was coming could be sure to be first.
+
+Since rules version 5, buys are cleared in batches of a tenth of a second, every share on a side in a batch at one price (see [How to play](how-to-play.md)):
+
+- If the push and the answer are in the same batch, buying against the push gets the price as it stood before the batch, which the push hasn't moved: there is nothing in it. 5 Right and 5 Left in one batch cost 0.50 each, and nothing changes hands. 5 Right and 1 Left cost 0.56 for each Right share and 0.50 for the Left one. Charging the Left share 1 minus the average price along the push's move, 0.43 (1 minus 0.57), would have given it a better price than the one showing, paid for by the push, so an account that knew the push was coming would still have collected a share of it.
+- If the push is in one batch and the answer in the next, the push has been sent to every page first, at the same moment, and everyone who answers in that batch shares one price. 5 Right alone cost 0.59 each. One player answering with 5 Left in the next batch pays 0.42 each; two players answering with 5 each, 10 Left between them, pay 0.50 each, and neither gains.
+
+It also means that answering a broadcast 10 ms before another player no longer gets a better price than theirs if both are in the same batch. Being in the earlier batch still does.
+
+What batches don't change: a push still pays the whole cost of its move, and free points can still be lost to other players, just not handed to a chosen one ahead of everyone else. A push that only one player answers still goes to that player, as above. The limits above still count each buy as it arrives, so one player can put up to 10 buys (`MAX_BUYS_PER_SECOND`) in one batch, and a reset is refused while the player has a buy waiting for its batch, as it is while they hold shares.

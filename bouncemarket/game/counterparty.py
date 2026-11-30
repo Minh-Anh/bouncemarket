@@ -9,7 +9,7 @@ import random
 import struct
 
 from bouncemarket.game.board import LAST_ROW_Y, WIDTH, wall_inset
-from bouncemarket.game.pricing import prices_for_net
+from bouncemarket.game.pricing import BATCH_FRAMES, prices_for_net
 
 COUNTERPARTY_TRADERS = 5  # how many; one alone can't click fast enough to keep up with the ball near the bottom. Each player who buys takes one's place
 COUNTERPARTY_FULL_LEAN = 0.5  # a ball this far from the middle towards a wall counts as fully on its side (see counterparty_guess())
@@ -54,13 +54,20 @@ class Counterparty:
     Nobody collects on their shares; they only move the price. They never buy at close_frame or
     after. Each trader's timing has chance in it, from a generator seeded with exactly where the
     ball dropped and the trader's number, and the traders act in the order they come due (the
-    lower number first in the same frame), each seeing every share bought before that frame. So
-    the same drop with the same player buys always gives the same counterparty buys, and
-    analysis/reader.py can work them out again from the round log.
+    lower number first in the same frame). Their shares are cleared in the same batches as the
+    players' (see batch_costs()), so like a player, a trader goes by the players' buys of the
+    batches before the one it is in: the ones already cleared, and in the price everyone is
+    shown. The traders are one counterparty, though, and each does count the others' shares as
+    soon as they are bought, so they don't all jump at the same gap together. So the same drop
+    with the same player buys always gives the same counterparty buys, and analysis/reader.py
+    can work them out again from the round log.
+
+    batch_frames is how long a batch is. Rounds played before there were batches (rules
+    versions 2 to 4) are read back with 1: a trader then saw every share bought before its frame.
     """
 
-    def __init__(self, path, close_frame, start_x):
-        self.path, self.close_frame = path, close_frame
+    def __init__(self, path, close_frame, start_x, batch_frames=BATCH_FRAMES):
+        self.path, self.close_frame, self.batch_frames = path, close_frame, batch_frames
         self.chances = [random.Random(struct.pack("<dB", start_x, number)) for number in range(COUNTERPARTY_TRADERS)]
         self.due = [self.between(number, COUNTERPARTY_FIRST_LOOK_FRAMES) for number in range(COUNTERPARTY_TRADERS)]
         self.buys = []  # every share the traders have bought so far, as [(frame, side)], in order
@@ -77,14 +84,15 @@ class Counterparty:
         """Make every look and click that's due by frame, in order. player_buys are the round's
         player buys so far, in the round log's form, (frame, _, player, side, ...), where player is
         anything that tells players apart (their id here, their key in the analysis): a trader
-        acting at frame f sees only those made before f, so the answer is the same whenever it's
-        asked. The traders act in frame order and a player buy is only ever made at the frame it is
-        now, so the player buys are counted as we go, never going back over them."""
+        acting at frame f sees only those made in the batches before f's, so the answer is the
+        same whenever it's asked, as long as every batch before frame's has been cleared into
+        player_buys by then. The traders act in frame order and player buys are added in frame
+        order, so they are counted as we go, never going back over them."""
         while True:
             due, number = min((due, number) for number, due in enumerate(self.due))
             if due > frame or due >= self.close_frame:
                 return
-            while self.players_counted < len(player_buys) and player_buys[self.players_counted][0] < due:
+            while self.players_counted < len(player_buys) and player_buys[self.players_counted][0] // self.batch_frames < due // self.batch_frames:
                 buy = player_buys[self.players_counted]
                 self.net += 1 if buy[3] == "left" else -1
                 self.buyers.add(buy[2])

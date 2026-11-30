@@ -93,3 +93,42 @@ The first 40 ms took about 640 points over the half hour, more than half of ever
 **The sign of reading the buffered frames has gone.** With exact replays, no player leans towards the frames they have been sent any more than towards the frames nobody has: Zone 54.2% against 55.8% for the control, Precogbot 50.4% against 51.6%. The 3-point lean the first study found was most likely noise, as it allowed.
 
 **The pack still follows foob.** In the 200 ms after one of foob's 1,441 bursts, others bought 24,093 shares on its side and 13,593 on the other; garethgeorge (90%), hydrogen (81%) and prrrrrrrrrrrrr (78%) most of all.
+
+## 28–29 November: the race after each broadcast
+
+A third study, of 5,324 rounds with timing between 10:10 UTC on 28 November and 17:24 UTC on 29 November 2026 (none between 03:16 and 14:55 on the 29th), played under `8f50712`, `eb42a89`, `60081ef` and `1341197`. The scripts are [`race_hourly.py`](../analysis/race_hourly.py) and [`fanout.py`](../analysis/fanout.py). The question was why fast_trades_jev and prrrrrrrrrrrrr overtook foob on the last hour's leaderboard.
+
+**The race is still where the money is.** Early in a drop a broadcast goes out about every 0.6 s at a price that hasn't moved since the last one, and the first to buy after it gets that price. The first buyer is typically only 4 to 7 ms ahead of the second (2.6 ms on the afternoon of the 29th), so a few milliseconds decide it. The tables below time each player's first buy answering an early broadcast from when the server *made* the broadcast: that takes in their place in the send order as well as their network and code, so it is the time that decides the race. (`timing.py`'s "answer" starts from the latest write to any of a player's pages, so with 20 pages open it starts near the end of the fan-out and looks 10 to 15 ms quicker than it is.)
+
+| Hours (UTC) | fast_trades_jev | prrrrrrrrrrrrr | foob |
+| --- | --- | --- | --- |
+| 28 Nov 10–15h | 3 pages, median 84–101 ms, won 1–5% | 6 pages, 29–31 ms, 1–3% | 9–10 pages, 23–26 ms, **won 30–36%** |
+| 16–18h | 3–4 pages, 476 → 189 → 36 ms, 5 → 20% | 6 pages, 31–32 ms, 2% | 9–10 pages, 26 ms, 35–37% |
+| 19–20h | 10 → 19 pages, 21–22 ms, **44–46%** | 9 → 13 pages, 31 ms, 1–2% | 9 → 15 pages, 24–26 ms, 15–18% |
+| 21h–01h | 17–19 pages, 20–21 ms, 25–31% | 18–20 pages, 25 → 20 ms, 0 → 17% | 17–19 pages, 21–22 ms, 13–35% |
+| 29 Nov 02–03h | 16–17 pages, 22 ms, 19–31% | 18–20 pages, 21–23 ms, **27–28%** | 18 pages, 24–26 ms, 7–8% |
+| 29 Nov 15–17h | 16 pages, 20–21 ms, 16–21% | 17–21 pages, 20 ms, 7–12% | 17 pages, 22–25 ms (fastest tenth 16), **30–35%** |
+
+(Pages are estimated from where the player's latest page came in each broadcast's random order; 20 is `MAX_STREAMS_PER_ADDRESS`, and the estimate runs a little low near it.)
+
+- **fast_trades_jev rebuilt for speed between 17:00 and 20:00 UTC on the 28th.** Before, it hardly raced, and made about +6 a round some other way; that fell to +0.5 a round after `eb42a89` at 15:26. Its fastest tenth went from 27–31 ms to about 18. Going from 3 pages to the limit of 20 puts its earliest page about 3 ms sooner in a 16 ms fan-out (the earliest of n random places averages 1/(n+1) of the way), so most of the gain is its network or code.
+- **prrrrrrrrrrrrr followed between 20:00 and 01:00.** It went from 6 pages to about 20 and from 31 ms to 20. The pages are worth about 1.5 ms of that; the rest is its network or code.
+- **foob went to about 18 pages at 20:00–21:00 and briefly won 35% again, then slowed to 24–26 ms by 03:00.** By the afternoon of the 29th its fastest tenth was 16 ms against 19–21 before, most likely a faster connection, and it led the race again.
+- The server can't tell network from code: Render's proxy stands between it and the players.
+
+**The hourly-leaderboard deploy slowed the fan-out.** Until `1341197` (from about 02:10 UTC on the 29th) a broadcast was written to every page within a median 14 to 16 ms, 90% within 17 to 19 ms and 99% within 25 to 30 ms, with the first write about 0.9 ms after it was made (99% within 1.5 ms). Under `1341197` the median is 16 to 19 ms but 90% take up to 39 to 44 ms and 99% up to 54 to 63 ms, and 99% of first writes are within 4.4 to 5.6 ms. About 45% of broadcasts now take over 20 ms, spread up to about 70. Everyone answers 2 to 4 ms later. Players with many pages lose least, as one of them is still written near the front: across the deploy prrrrrrrrrrrrr's share of the race went from 18% to 28% and fast_trades_jev's from 28% to 21%. The cause isn't known. `publish_leaderboard()` now also ranks the last hour and sends every page a bigger leaderboard, and runs mid-drop when someone claims a name; that seems too rare to explain it, and a busier machine at Render is possible too.
+
+## 29 November: people and scripts
+
+27,739 players had ever bought by 18:06 UTC on 29 November (every player gets a key at their first buy), 1,912 of them named. About 6.5% of them look like scripts by how they buy, and they made 54% of all buys. Most of the rest played briefly: 2,611 one round, 8,065 two to four, 11,822 five to 19. New guests follow a launch-day curve: 4,252 in the hour from 16:00 UTC on 27 November, about 300 an hour on the 28th, 20 to 40 an hour on the 29th. Allowing for scripts the log can't tell from people, about 25,000 players, 90%, were people, and as one person can be several players (a phone and a laptop, a private window), perhaps 20,000 to 24,000 people. On the afternoon of the 29th, though, a round had about 15 scripts and 2 or 3 people.
+
+## Bandwidth and the limit on pages per address
+
+[`bandwidth.py`](../analysis/bandwidth.py) rebuilds what a page is sent, from 289 rounds on the afternoon of 29 November: 16.5 kB a round (the path is about 60% of it; the rest is message overhead, the countdown, the 1.4 kB leaderboard and "me"), 4.5 MB an hour, 3.2 GB in 30 days. That is text only; TLS, TCP and HTTP framing come on top. With 271 pages open, 1.2 GB an hour, about 0.9 TB in 30 days.
+
+The pages a lower `MAX_STREAMS_PER_ADDRESS` would cut, from the players who buy (prrrrrrrrrrrrr 19, foob, garethgeorge and codergautam about 17, fast_trades_jev 16, gambagambagamba 10, juicebox 8, reedo and fela 4): at a limit of 10, at least 36 of 271 (13%, about 0.12 TB in 30 days); at 5, at least 70 (26%, about 0.23 TB). The server's log line on pages per address agreed: the busiest five addresses held 88 pages, and would lose 38 at a limit of 10 and 63 at 5, while the other 130 addresses averaged about 1.5 pages. A lower limit also shortens the fan-out in proportion and narrows, without removing, the edge many pages give in the race.
+
+## Open questions
+
+- Why `1341197` slowed the fan-out (above).
+- The copies of the round log behind these studies are in `data/` (kept out of git by `*.pkl`): `rounds-2026-11-28-1010-1439.pkl`, `rounds-2026-11-28-1318-to-29-0316.pkl`, `rounds-2026-11-29-1455-1623.pkl` and `rounds-2026-11-29-1618-1724.pkl`.

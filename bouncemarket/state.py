@@ -38,8 +38,13 @@ game = {
     "nudge_seed": None,
     "counterparty": None,  # the counterparty for this drop, a Counterparty, which keeps its own buys
     "sent_frames": 0,  # how many frames of the path have been sent to the pages so far
-    "shares": {"left": 0, "right": 0},  # all the shares players have bought this round, added up
-    "buys": [],  # every player buy this round, in order, for the round log. See buy()
+    "shares": {"left": 0, "right": 0},  # all the shares players have bought this round, added up, in the batches cleared so far
+    "buys": [],  # every player buy this round, in order, for the round log, added as its batch is cleared. See clear_batch()
+    # The buys waiting for their batch to be cleared, in the order they arrived (see add_order()
+    # in market.py), and the frame up to which every batch has been cleared. The buys waiting
+    # aren't handed over in an update: they are asked again of the new server (see drop_orders()).
+    "orders": [],
+    "cleared_frame": 0,
     # For the round log's timing (see pack_timing()), in seconds since the drop:
     # one [built, first written, last written, pages queued, pages written] per broadcast this
     # round, and one (taken, seen, seen broadcast) per buy, in the same order as "buys".
@@ -60,7 +65,7 @@ game = {
 # {"name": None, "points": 10, "shares": {"left": 0, "right": 0}, "spent": 0, "last_won": 0,
 #  "loaded": True, "name_locked": False, "seen": 1700000000.0}
 # "name" is None until the player claims one. "shares" and "spent" are what the player has
-# bought, and paid for it, in the current round. "loaded" is explained in get_player().
+# bought, and paid for it, in the current round, in the batches cleared so far. "loaded" is explained in get_player().
 # "name_locked" is True once the owner has replaced the player's name (see admin_rename()),
 # and stops them changing it themselves. "seen" is when they were last here (seconds since
 # 1970): when they first came, last bought, or last closed the page (see handover_snapshot()).
@@ -117,6 +122,7 @@ turned_away = collections.Counter()
 # The newest broadcast of this round written to each player's pages, and when, in seconds since
 # the drop: {player_id: (index in game["broadcasts"], seconds)}. If a player has more than one
 # page open, it is the latest write to any of them. Emptied at every drop. buy() logs it.
+# A "price" message between two "game" messages counts as a broadcast too (see broadcast()).
 written_to = {}
 
 # The round log gives every player who has ever bought a share a small whole number, their
