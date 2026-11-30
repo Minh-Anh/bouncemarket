@@ -80,7 +80,10 @@ function render() {
     document.getElementById("price-" + side).textContent = price.toFixed(2);
     document.getElementById("shares-" + side).textContent = me.shares[side];
     document.getElementById("net-" + side).textContent = holding ? ` · ${signed(me.shares[side] - me.spent)}` : "";
-    buyButton.disabled = !game.betting_open || price > me.points;
+    // Greyed out and ignored, not disabled: iOS Safari zooms on a quick double tap that lands on a
+    // disabled button, which happens whenever someone tapping fast runs out of points or the
+    // round closes under their finger.
+    buyButton.setAttribute("aria-disabled", !game.betting_open || price > me.points);
   }
 
   // Out of points: we can't afford a share on either side and hold none that could win some
@@ -177,6 +180,7 @@ async function post(path, body) {
 // it tells an analysis what the player was looking at.
 for (const buyButton of document.querySelectorAll(".side button")) {
   buyButton.onclick = async () => {
+    if (buyButton.getAttribute("aria-disabled") === "true") return;  // greyed out: betting closed, or can't afford it
     const response = await post("/buy", { player: playerId, side: buyButton.dataset.side, frame: shownFrame });
     if (response.ok) {
       me = await response.json();
@@ -186,7 +190,7 @@ for (const buyButton of document.querySelectorAll(".side button")) {
 }
 
 // The keyboard buys too: the left arrow on the left, the right arrow on the right. Each press
-// clicks that side's button, so a disabled button (betting closed, can't afford it) does nothing.
+// clicks that side's button, so a greyed-out button (betting closed, can't afford it) does nothing.
 // Holding a key down buys once, not over and over. Keys are left alone while a dialog is open
 // or we're typing, so the arrows still move the cursor in the username box.
 const BUY_KEYS = { ArrowLeft: "left", ArrowRight: "right" };

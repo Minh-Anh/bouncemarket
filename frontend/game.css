@@ -87,14 +87,16 @@ canvas { display: block; margin: 0 auto; max-width: 100%; max-height: 50dvh; }
   font: inherit; font-weight: bold; color: #111; cursor: pointer;  /* dark text reads better than white on both colors */
   touch-action: manipulation;  /* stops a quick double tap from zooming the page */
 }
-.side button:active, .side button.pressed { transform: scale(0.97); }
+/* A greyed-out button doesn't press in under a finger, as a disabled one wouldn't. */
+.side button:not([aria-disabled="true"]):active, .side button.pressed { transform: scale(0.97); }
 /* The key that buys on each side, shown after the button's text. Hidden on touch screens,
    which have no keyboard to press it on. */
 .side button kbd { margin-left: 6px; font: inherit; opacity: 0.6; }
 @media (hover: none) { .side button kbd { display: none; } }
 #left-side button { background: var(--left); }
 #right-side button { background: var(--right); }
-.side button:disabled { opacity: 0.3; cursor: default; }
+/* Greyed out with aria-disabled rather than disabled; game.js says why. */
+.side button[aria-disabled="true"] { opacity: 0.3; cursor: default; }
 
 /* The line under the cards, with a "reset to 10" button at its right while we're out of
    points. The line is always as tall as the button, so the button appearing or going away
