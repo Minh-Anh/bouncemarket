@@ -15,11 +15,23 @@ so every buy is soon after one and a reaction can't be told from a steady stream
 A player with several pages open is logged with the latest write to any of them (written_to in
 bouncemarket/state.py), so their place in the order looks late and their answer short: they answer the first
 of their pages to be written, a few milliseconds earlier. "pages" estimates how many they keep
-open from that: the latest of n random places averages n/(n+1)."""
+open from that: the latest of n random places averages n/(n+1).
+
+From rules version 5 buys are cleared in batches, every share in one at the same price, and a
+"price" message goes out at the end of any batch that moved the price, so early in a drop
+broadcasts can be 0.1 s apart wherever there is trading. In those rounds a broadcast counts as
+early in the fan-out if it was made before the final stretch (config.FINAL_STRETCH_FRAMES before
+betting closes). The race and the reactions leave them out: there, the first buy after a
+broadcast pays no better price than any other in its batch, and a reaction can't be told from a
+steady stream of clicks."""
 import collections
 import pickle
 import statistics as st
 import sys
+
+from analysis import reader
+from bouncemarket import config
+from bouncemarket.game import physics
 
 d = pickle.load(open(sys.argv[1], "rb"))
 rows, names = [r for r in d["rows"] if r.get("timing")], d["names"]
@@ -37,6 +49,19 @@ def q(values, p):
 
 
 print(f"{len(rows)} rounds with timing, {rows[0]['started_at'][:19]} .. {rows[-1]['started_at'][:19]}")
+before_batches = [r for r in rows if reader.rules(r) < 5]
+if len(before_batches) < len(rows):
+    print(f"{len(rows) - len(before_batches)} of them cleared in batches (rules 5): in the fan-out a broadcast of theirs is early if made before")
+    print("the final stretch; the race and the reactions leave them out (see the docstring).")
+
+
+def early(r, i):
+    """Whether broadcast i of a round was made early in the drop."""
+    b = r["timing"]["broadcasts"]
+    if reader.rules(r) >= 5:
+        return b[i][0] / physics.FRAME_SECONDS < r["close_frame"] - config.FINAL_STRETCH_FRAMES
+    return i + 1 < len(b) and b[i + 1][0] - b[i][0] >= EARLY_GAP
+
 
 # 1. Fan-out: how long a broadcast takes to be written to every page.
 spread = {"early": [], "final": []}
@@ -46,12 +71,15 @@ for r in rows:
     for i, (built, first, last, queued, written) in enumerate(b):
         if first is None or last is None:
             continue
-        gap = b[i + 1][0] - built if i + 1 < len(b) else 0
-        spread["early" if gap >= EARLY_GAP else "final"].append(ms(last - first))
+        spread["early" if early(r, i) else "final"].append(ms(last - first))
         pages.append(queued)
 print(f"\nFan-out: {st.median(pages):.0f} pages a broadcast (median). First to last page written:")
 for k, v in spread.items():
     print(f"  {k:>5} broadcasts: {len(v):5d}, median {st.median(v):5.1f} ms, p90 {q(v, .9):5.1f} ms, max {max(v):5.1f} ms")
+
+if not before_batches:
+    print("\nNo rounds from before rules version 5, so no race or reactions to study.")
+    sys.exit()
 
 # 2. The race at the start of each drop, with send order taken out.
 race = collections.defaultdict(lambda: collections.defaultdict(list))
@@ -59,7 +87,7 @@ first_place = collections.Counter()
 first_by_answer = collections.Counter()
 before_write = collections.Counter()
 luck = []  # for each round's winner: their place in broadcast 0's order, as a fraction (0 = written first)
-for r in rows:
+for r in before_batches:
     t = r["timing"]
     b0 = t["broadcasts"][0] if t["broadcasts"] else None
     firsts = {}
@@ -86,8 +114,8 @@ for r in rows:
     first_by_answer[min(firsts, key=lambda k: firsts[k][0] - firsts[k][1])] += 1
     if race[winner]["place"]:
         luck.append(race[winner]["place"][-1])
-regular = sorted((k for k in race if len(race[k]["taken"]) >= len(rows) * 0.3), key=lambda k: st.median(race[k]["taken"]))
-print(f"\nThe race in the first {OPENING:.0f} s of a drop ({len(rows)} rounds). place = where the player's page came in")
+regular = sorted((k for k in race if len(race[k]["taken"]) >= len(before_batches) * 0.3), key=lambda k: st.median(race[k]["taken"]))
+print(f"\nThe race in the first {OPENING:.0f} s of a drop ({len(before_batches)} rounds). place = where the player's page came in")
 print("broadcast 0's random order (0 first, 1 last); won = first buy of the round; by answer = would have been")
 print("first had everyone been written at the same moment (flattering players with several pages open).")
 print(f"{'player':>18} {'rounds':>6} {'won':>5} {'by answer':>9} {'taken':>7} {'send':>6} {'answer p10':>10} {'answer':>7} {'place':>6}")
@@ -108,15 +136,15 @@ early_buys = collections.Counter()
 quick = collections.Counter()  # early buys within 100 ms of the write before them
 profit_by_answer = collections.defaultdict(lambda: collections.defaultdict(lambda: [0, 0.0]))
 BANDS = [(0, 40), (40, 80), (80, 150), (150, 300), (300, 600), (600, 10_000)]
-for r in rows:
+for r in before_batches:
     t = r["timing"]
     b = t["broadcasts"]
-    early = {i for i in range(len(b) - 1) if b[i + 1][0] - b[i][0] >= EARLY_GAP}
+    early_ones = {i for i in range(len(b)) if early(r, i)}
     answered = set()
     for (f, s, k, side, price, p), (taken, seen, idx) in zip(r["buys"], t["buys"]):
         if idx is not None and b[idx][2] > b[idx][1]:
             place[k].append((seen - b[idx][1]) / (b[idx][2] - b[idx][1]))
-        if idx is None or idx not in early:
+        if idx is None or idx not in early_ones:
             continue
         a = ms(taken - seen)
         early_buys[k] += 1

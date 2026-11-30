@@ -6,14 +6,24 @@ For each player: in how many rounds they bought in the opening second, their med
 arrival rank (among players, by first buy) in those rounds, and how often they arrived first.
 
     uv run -m analysis.race rounds.pkl [foob]
+
+Rounds played by rules version 5 or later are left out: their buys are cleared in batches of
+6 frames, every share in a batch at the same price, so arriving first in one gains nothing.
 """
 import collections
 import pickle
 import statistics as st
 import sys
 
+from analysis import reader
+
 d = pickle.load(open(sys.argv[1], "rb"))
-rows, names = d["rows"], d["names"]
+rows, names = [r for r in d["rows"] if reader.rules(r) < 5], d["names"]
+if len(rows) < len(d["rows"]):
+    print(f"Left out {len(d['rows']) - len(rows)} rounds cleared in batches (rules 5), where being first in a batch gains nothing.")
+if not rows:
+    print("No rounds from before rules version 5 to study.")
+    sys.exit()
 OPENING = 60  # frames: the first second
 
 first_frames = collections.defaultdict(list)

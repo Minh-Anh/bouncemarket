@@ -1,4 +1,6 @@
 """How one player's rounds are built: guaranteed profit, reaction to others' buys, price after.
+"Price 1 s later" is the price the first buy at least 60 frames later was charged against: from
+rules version 5, that of the batches before its own (reader.nets()).
 
     uv run -m analysis.player_rounds rounds.pkl foob
 """
@@ -7,21 +9,12 @@ import pickle
 import statistics as st
 import sys
 
+from analysis import reader
 from bouncemarket.game import pricing
 
 data = pickle.load(open(sys.argv[1], "rb"))
 rows, names = data["rows"], data["names"]
 key = {v.lower(): k for k, v in names.items()}[sys.argv[2].lower()]
-
-def market_nets(row):
-    """net (left - right) of all shares just before each player buy, index aligned to row['buys']."""
-    bots = row["bot_buys"]; bi = 0; net = 0; out = []
-    for b in row["buys"]:
-        while bi < len(bots) and bots[bi][0] <= b[0]:
-            net += 1 if bots[bi][1] == "left" else -1; bi += 1
-        out.append(net)
-        net += 1 if b[3] == "left" else -1
-    return out
 
 locked = []; outcomes = collections.Counter(); per_round = []
 react = collections.Counter(); after = []; burst_sizes = []; burst_first_price = []
@@ -32,7 +25,7 @@ for row in rows:
     mine_idx = [i for i, b in enumerate(buys) if b[2] == key]
     if not mine_idx:
         continue
-    nets = market_nets(row)
+    nets = reader.nets(row)
     L = sum(buys[i][3] == "left" for i in mine_idx); R = len(mine_idx) - L
     cost = sum(buys[i][4] for i in mine_idx)
     pl, pr = L - cost, R - cost

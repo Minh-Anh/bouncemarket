@@ -10,7 +10,7 @@
 
 - [Deploys](deploys.md): how an update hands the game from the old server to the new one, and announcing one that can't.
 - [Moderating names](moderation.md): replacing and locking a bad username.
-- [Limits](limits.md): on open pages, buys, resets and new guests from one internet address.
+- [Limits](limits.md): on open pages, buys, resets and new guests from one internet address, and buys cleared in batches.
 
 **The data**
 

@@ -23,12 +23,20 @@ it is the time that decides the race, whatever their number of pages.
 order. With n pages, the latest of n random places x has P(below x) = x^n, so n = -N / sum(ln x),
 over buys taken after the broadcast had been written to every page (so that all their pages had
 it). The server allows MAX_STREAMS_PER_ADDRESS (20) from one address.
+
+From rules version 5 buys are cleared in batches, every share in a batch at one price, so the
+first buy after a broadcast does no better than the rest of its batch, and "price" messages
+come 0.1 s apart wherever there is trading, so early broadcasts can't be picked out by the gap
+after them. For those rounds "won" and "made to buy" are left out ("-" for a period with none
+before), and only what each player made a round and their pages are counted.
 """
 import collections
 import math
 import pickle
 import statistics as st
 import sys
+
+from analysis import reader
 
 EARLY_GAP = 0.3  # seconds: a broadcast is "early" if the next comes at least this long after it
 
@@ -59,6 +67,9 @@ for r in rows:
     per[period(r)].append(r)
 print(f"{len(rows)} rounds with timing, {rows[0]['started_at'][:16]} .. {rows[-1]['started_at'][:16]} UTC")
 print("Each cell: made a round | won | made to buy, fastest tenth / median, ms | pages")
+batched = sum(reader.rules(r) >= 5 for r in rows)
+if batched:
+    print(f"{batched} rounds were cleared in batches (rules 5): won and made to buy leave them out")
 print(f"{'period':>10} {'rounds':>6} {'commit':>8} " + " ".join(f"{n[:30]:>34}" for n, k in watch))
 for p in sorted(per):
     rs = per[p]
@@ -68,7 +79,7 @@ for p in sorted(per):
     n_broadcasts = 0
     for r in rs:
         b = r["timing"]["broadcasts"]
-        early = {i for i in range(len(b) - 1) if b[i + 1][0] - b[i][0] >= EARLY_GAP}
+        early = {i for i in range(len(b) - 1) if b[i + 1][0] - b[i][0] >= EARLY_GAP} if reader.rules(r) < 5 else set()
         firsts = {}
         for (f, s, k, side, price, pts), (taken, seen, idx) in zip(r["buys"], r["timing"]["buys"]):
             profit[k] += (side == r["bucket"]) - price
@@ -90,6 +101,7 @@ for p in sorted(per):
     cells = []
     for n, k in watch:
         pages = -n_place[k] / log_place[k] if n_place[k] >= 50 and log_place[k] < 0 else float("nan")
-        cells.append(f"{profit[k] / len(rs):+5.1f} | {100 * wins[k] / max(1, n_broadcasts):3.0f}% | "
-                     f"{q(made[k], .1):5.1f}/{q(made[k], .5):5.1f} | {pages:4.1f}")
+        won = f"{100 * wins[k] / n_broadcasts:3.0f}%" if n_broadcasts else "   -"
+        speed = f"{q(made[k], .1):5.1f}/{q(made[k], .5):5.1f}" if n_broadcasts else "    -/    -"
+        cells.append(f"{profit[k] / len(rs):+5.1f} | {won} | {speed} | {pages:4.1f}")
     print(f"{p:>10} {len(rs):6d} {commit:>8} " + " ".join(f"{c:>34}" for c in cells))

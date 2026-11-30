@@ -32,7 +32,7 @@ import zlib
 import httpx
 from starlette.responses import JSONResponse, PlainTextResponse
 
-from bouncemarket import broadcast, config, leaderboard, players, role, rounds, state, streams
+from bouncemarket import broadcast, config, leaderboard, market, players, role, rounds, state, streams
 from bouncemarket.game import RULES_VERSION, counterparty
 
 # How the old and the new server talk during an update: each asks the site's own address, which
@@ -53,11 +53,12 @@ HANDOVER_FORMAT = 1  # change it whenever handover_snapshot() changes what it se
 ROUND_KEYS = (
     "dropping", "drops_at", "started_at", "start_x", "path", "bucket", "close_frame",
     "commit", "gravity", "bounce", "nudge", "nudge_seed", "sent_frames", "shares", "buys", "broadcasts", "buy_timing", "last_bucket",
+    "cleared_frame",
 )
 
 # What a round handed over by a server from before these keys existed had instead: its drops
 # were played without nudges.
-ROUND_KEYS_BEFORE = {"nudge": 0.0, "nudge_seed": None}
+ROUND_KEYS_BEFORE = {"nudge": 0.0, "nudge_seed": None, "cleared_frame": 0}
 
 
 def go_live():
@@ -237,6 +238,11 @@ async def hand_over(seconds):
     async with state.saving_players, state.saving_cards:
         if state.game["role"] != "live":
             return "unreachable"
+        # Every batch that is over is cleared first, so it is in what is sent. The buys still
+        # waiting for theirs aren't sent: if the game is taken, they are answered "moved", and
+        # asked again of the new server (see drop_orders()); if it isn't, they are cleared here
+        # once the game is ours again, a little late.
+        market.tell(market.clear_due())
         role.set_role("moving")
         outcome = "unreachable"
         try:
@@ -268,6 +274,7 @@ async def hand_over(seconds):
         # a player does there, such as deleting a card.
         state.unsaved_rounds.clear()
         state.unsaved_cards.clear()
+        market.drop_orders()
         parting = broadcast.parting_message()
         for queue in state.streams:
             end_stream(queue, parting)
@@ -301,6 +308,8 @@ def take_over(handed):
     it is, the round being played included, and the round loop starts from there: the same
     ball, at the same frame, with the same shares. The counterparty isn't sent. It is made
     again from the path and the buys, which always gives the same counterparty (see Counterparty).
+    Nor are the buys that were waiting for their batch: the old server told their pages to ask
+    again, which reaches us (see drop_orders()).
 
     Their round is called off, and everyone's shares in it refunded, in two cases: if we play
     by different rules (RULES_VERSION), as a round can't change rules half-way, or if we gave
@@ -355,6 +364,11 @@ def take_over(handed):
     if carry_on:
         state.game.update({key: theirs[key] if key in theirs else ROUND_KEYS_BEFORE[key] for key in ROUND_KEYS})
         state.game["counterparty"] = counterparty.Counterparty(state.game["path"], state.game["close_frame"], state.game["start_x"])
+        # No buy is waiting here. The batches the old server cleared stay cleared, whatever our
+        # clock makes of the frame: the counterparty's buys in them are worked out again, and
+        # clear_due(), below, carries on from there.
+        state.game["orders"] = []
+        state.game["counterparty"].advance(state.game["cleared_frame"] - 1, state.game["buys"])
     else:
         state.game["last_bucket"] = theirs["last_bucket"]
         # Between rounds, their countdown carries on. A round called off starts a new countdown.
@@ -362,4 +376,5 @@ def take_over(handed):
     outcome = "carrying on its round" if carry_on else "its round called off" if theirs["dropping"] else "between rounds"
     print(f"Took over the game from the old server, {handed['from']}: {len(handed['players'])} players, {outcome}.")
     go_live()
+    market.tell(market.clear_due())
     leaderboard.publish_leaderboard()

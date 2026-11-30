@@ -6,6 +6,9 @@ written, and from the first page to the last (the fan-out).
 
 A slower fan-out hurts a player with one page more than one with many: a player with n pages is
 written about 1/(n+1) of the way through the fan-out, on average.
+
+From rules version 5 the broadcasts include the small "price" messages, sent at the end of any
+batch that moved the price, so a busy drop has several times as many, each a few dozen bytes.
 """
 import collections
 import pickle

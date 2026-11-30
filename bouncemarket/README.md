@@ -12,8 +12,8 @@ One process on one thread, running one game that lives in its memory. `app.py`, 
 | **The game** | |
 | `game/` | The rules, and nothing else: `board.py`, `physics.py`, `pricing.py`, `counterparty.py`, `names.py`. |
 | `rounds.py` | The round loop: a countdown, a drop, a payout. |
-| `market.py` | The market of the round being played: whether it is open, and each side's price. |
-| `broadcast.py` | The "game" message every page is sent, with the ball's next positions. |
+| `market.py` | The market of the round being played: whether it is open, each side's price, and the buys waiting for their batch, cleared every tenth of a second at one price a side. |
+| `broadcast.py` | The "game" message every page is sent, with the ball's next positions, and the "price" message between them; it clears each batch as it ends. |
 | `streams.py` | Queues a message for a page, or for all of a player's pages. |
 | `players.py` | Makes players, and loads and saves the named ones. |
 | `leaderboard.py` | The ranking, and the part of it each page is sent. |

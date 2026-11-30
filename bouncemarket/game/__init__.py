@@ -7,4 +7,4 @@ change to the pricing or the counterparty needs a new RULES_VERSION (and analysi
 taught the old one), and a change to the board or the physics means old rounds only replay
 under the commit they were played by.
 """
-RULES_VERSION = 4  # saved with each round; change it whenever the pricing or the counterparty changes, so the analysis replays each round under its own rules
+RULES_VERSION = 5  # saved with each round; change it whenever the pricing or the counterparty changes, so the analysis replays each round under its own rules

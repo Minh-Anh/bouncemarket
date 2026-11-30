@@ -55,7 +55,7 @@ async def events(request):
         player = await players.get_player(player_id)
         # Someone we have never seen, and who has no saved name: a new guest, with 10 free points.
         if new and player["name"] is None and not limits.admit_new_guest(address):
-            if state.players.get(player_id) is player and not player["spent"]:
+            if state.players.get(player_id) is player and not player["spent"] and not market.waiting(player_id):
                 del state.players[player_id]  # nothing to keep: they never played
             limits.give_back_slot(address)
             state.turned_away[address] += 1
@@ -97,7 +97,13 @@ async def events(request):
 
 
 async def buy(request):
-    """Buy one share on one side, at its current cost (see costs_for_net())."""
+    """Buy one share on one side, at the price its batch is cleared at (see batch_costs()).
+
+    The buy waits here until its batch is over, a tenth of a second at most, and is answered
+    once the batch has been cleared and every page has been sent the new price: with the
+    player as they are after it, and "price", what this share was charged. Until then it is in
+    nobody's price, and nobody is told of it.
+    """
     data = await inputs.read_json(request)
     side = data.get("side")
     if side not in ("left", "right"):
@@ -106,7 +112,7 @@ async def buy(request):
     player = state.players.get(player_id)
     if player is None:
         return JSONResponse({"error": "unknown player."}, status_code=400)
-    frame = market.current_frame()  # read the clock once, so the logged frame is the one the price was worked out at
+    frame = market.arrival_frame()  # read the clock once, so the logged frame is the one that decided the buy's batch
     if not market.betting_open(frame):
         return JSONResponse({"error": "trading is closed."}, status_code=400)
     # At most MAX_BUYS_PER_SECOND in any one second, so a script can't flood the market. And at
@@ -130,25 +136,29 @@ async def buy(request):
     if address_times is not None:
         address_times.append(now)
     player["seen"] = time.time()
-    price = market.costs(frame)[side]
-    if price > player["points"]:
-        return JSONResponse({"error": "you don't have enough points."}, status_code=400)
+    poor = JSONResponse({"error": "you don't have enough points."}, status_code=400)
+    if player["points"] < 0.01:
+        return poor  # no share costs less
     # For the round log. The page says which frame it was showing when the button was pressed,
     # which is a little behind the server's frame. It's the page's word, so only good for analysis.
     seen_frame = data.get("frame")
     if type(seen_frame) is not int or not 0 <= seen_frame < packing.NOT_SEEN:
         seen_frame = packing.NOT_SEEN
-    state.game["buys"].append((frame, seen_frame, player_id, side, price, player["points"]))
     # For the round log's timing: when the server took this buy, and the newest broadcast it had
     # written to this player's pages by then, so analysis can tell how long the player took to
     # answer what they were sent, apart from where their page came in the order of sending.
     seen_index, seen_at = state.written_to.get(player_id, (None, None))
-    state.game["buy_timing"].append((time.time() - state.game["started_at"], seen_at, seen_index))
-    player["points"] = round(player["points"] - price, 2)
-    player["spent"] = round(player["spent"] + price, 2)
-    player["shares"][side] += 1
-    state.game["shares"][side] += 1
-    return JSONResponse(player)
+    timing = (time.time() - state.game["started_at"], seen_at, seen_index)
+    answer = asyncio.get_running_loop().create_future()
+    market.add_order(frame, seen_frame, player_id, side, timing, answer)
+    outcome, price = await answer  # when the batch is cleared: see clear_batch()
+    if outcome == "moved":
+        return role.moved(request)  # the game was handed to a new server before the batch was over
+    if outcome == "poor":
+        return poor
+    if outcome != "bought":
+        return JSONResponse({"error": "couldn't take that buy. try again."}, status_code=500)
+    return JSONResponse({**player, "price": price})
 
 
 async def set_name(request):
@@ -248,7 +258,7 @@ async def reset_points(request):
     player = state.players.get(player_id)
     if player is None:
         return JSONResponse({"error": "unknown player."}, status_code=400)
-    if player["spent"] > 0:
+    if player["spent"] > 0 or market.waiting(player_id):
         return JSONResponse({"error": "you can reset once this round is over."}, status_code=400)
     now = time.time()
     wait = player["last_reset"] + config.RESET_COOLDOWN_SECONDS - now

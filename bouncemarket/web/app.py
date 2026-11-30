@@ -6,7 +6,7 @@ import httpx
 from starlette.applications import Starlette
 from starlette.routing import Route
 
-from bouncemarket import cards, config, handover, leaderboard, limits, round_log, state
+from bouncemarket import cards, config, handover, leaderboard, limits, market, round_log, state
 from bouncemarket.web import admin, pages, play, share
 
 
@@ -37,6 +37,7 @@ async def lifespan(app):
     if config.PUBLIC_URL and state.game["role"] == "live":
         with contextlib.suppress(Exception):  # whatever goes wrong, still save what is left below
             await handover.hand_over(config.LAST_CHANCE_SECONDS)
+    market.drop_orders()  # nothing clears a batch from here on, so a buy still waiting for one is told to ask again
     for save, unsaved in ((round_log.save_rounds, state.unsaved_rounds), (cards.save_cards, state.unsaved_cards)):
         if unsaved:
             with contextlib.suppress(httpx.HTTPError, KeyError):

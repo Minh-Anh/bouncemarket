@@ -41,7 +41,11 @@ The copy holds each round's path, buys (with each player's key, not their id), r
 
 ## Rounds played by older code
 
-`reader.py` keeps every version of the pricing and the counterparty (`RULES_VERSION`), so their prices and counterparty buys still come out right. The physics is not kept: a round replays exactly only under the commit that played it, its `commit_id`. To study such rounds, check that commit out beside this one and make the copy there, by that commit's own README:
+`reader.py` keeps every version of the pricing and the counterparty (`RULES_VERSION`), so their prices and counterparty buys still come out right. `reader.charged()` gives what each buy should have cost, under any version.
+
+Version 5 clears buys in batches of 6 frames (a tenth of a second), every share in a batch at one price for each side, and a buy moves the price only once its batch is cleared. Between "game" messages the pages are sent a small "price" message whenever a batch moved the price, so early in a drop broadcasts can come 0.1 s apart. The race studies (`race`, the race in `timing`, the wins in `race_hourly`) leave those rounds out, as arriving first in a batch gains nothing.
+
+The physics is not kept: a round replays exactly only under the commit that played it, its `commit_id`. To study such rounds, check that commit out beside this one and make the copy there, by that commit's own README:
 
 ```
 git worktree add ../bouncemarket-e09f030 e09f030

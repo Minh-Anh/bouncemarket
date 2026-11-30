@@ -24,20 +24,17 @@ CARD_COLUMNS = "share_id,player,username,round_started_at,settled_at,outcome,fra
 
 def price_line():
     """The left side's price over the round that just finished, from the drop until trading
-    closed, as [[frame, price]]: the first frame, then every frame where the price changed.
-    The right side's price is always 1 minus it. In a round with more than PRICE_POINTS
-    changes, the price at PRICE_POINTS evenly spaced frames instead."""
+    closed, as [[frame, price]]: the first frame, then every frame where the price changed,
+    which is where a batch of buys was cleared (see batch_costs()). The right side's price is
+    always 1 minus it. In a round with more than PRICE_POINTS changes, the price at
+    PRICE_POINTS evenly spaced frames instead."""
     close = state.game["close_frame"]
     state.game["counterparty"].advance(close, state.game["buys"])  # all its buys, up to the close
-    buys = sorted([*state.game["counterparty"].buys, *((buy[0], buy[3]) for buy in state.game["buys"])])
-    shares = {"left": 0, "right": 0}
-    left = []  # the left price at every frame, after that frame's buys
-    taken = 0
-    for frame in range(close + 1):
-        while taken < len(buys) and buys[taken][0] <= frame:
-            shares[buys[taken][1]] += 1
-            taken += 1
-        left.append(pricing.prices_for(shares["left"], shares["right"])["left"])
+    buys = [*state.game["counterparty"].buys, *((buy[0], buy[3]) for buy in state.game["buys"])]
+    left = [0.5] * (close + 1)  # the left price at every frame, after the batch cleared at that frame, if one was
+    for batch in pricing.batches(buys, close):
+        price = pricing.prices_for_net(batch["net"] + batch["left"] - batch["right"])["left"]
+        left[batch["frame"]:] = [price] * (close + 1 - batch["frame"])
     points = [[frame, price] for frame, price in enumerate(left) if frame == 0 or price != left[frame - 1]]
     if len(points) > config.PRICE_POINTS:
         points = [[frame, left[frame]] for frame in (round(i * close / (config.PRICE_POINTS - 1)) for i in range(config.PRICE_POINTS))]
@@ -62,8 +59,8 @@ def new_best_rounds():
     """After a round is settled: make a card for every player whose round made more than
     CARD_MIN_PROFIT and more than their best round so far, and send it to their open pages.
 
-    It works from game["buys"], the buys the server took itself, at the frame and price the
-    server charged. The cost is everything a player paid this round, on both sides, and the
+    It works from game["buys"], the buys the server took itself, at the frame each arrived
+    and the price its batch was cleared at. The cost is everything a player paid this round, on both sides, and the
     payout is 1 for each of their shares on the side the ball landed on, so buys on both sides
     are netted into one profit. A losing round can never make a card, as its profit is below 0.
     """

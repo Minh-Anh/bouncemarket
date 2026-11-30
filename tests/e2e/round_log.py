@@ -26,7 +26,7 @@ import httpx
 import uvicorn
 
 from bouncemarket import broadcast, config, db, handover, packing, role, round_log, state, streams
-from bouncemarket.game import physics
+from bouncemarket.game import counterparty, physics, pricing
 from bouncemarket.web.app import app
 
 saved_rounds = []
@@ -193,6 +193,14 @@ async def main():
                   f"answer {seen and round((taken - seen) * 1000, 2)} ms, send delay {built is not None and round((seen - built) * 1000, 3)} ms")
         assert n_buys == len(log["buys"])
         assert all(t is not None for t, s, i in timing["buys"])
+        # Every buy was charged its batch's price, which the log gives again: from each buy's
+        # frame and side, and the counterparty's buys, worked out again from the path and the buys.
+        bots = counterparty.Counterparty(packing.unpack_path(bytes.fromhex(log["path"][2:])), log["close_frame"], log["start_x"])
+        bots.advance(log["close_frame"], log["buys"])
+        costs = {batch["batch"]: batch["costs"] for batch in pricing.batches([(buy[0], buy[3]) for buy in log["buys"]] + bots.buys, log["close_frame"])}
+        assert all(price == costs[pricing.batch_of(frame)][side] for frame, seen, player, side, price, points in log["buys"]), "a buy wasn't charged its batch's price"
+        assert [buy[0] for buy in log["buys"]] == sorted(buy[0] for buy in log["buys"])
+        print(f"  every buy was charged its batch's price ({len(costs)} batches, {len(bots.buys)} counterparty buys)")
         # start_x: 15 digits, round-trips through a 15-digit print, and replays to the same path
         sx = log["start_x"]
         assert float(f"{sx:.15g}") == sx, sx
