@@ -68,10 +68,7 @@ function render() {
   // A share can be bought while betting is open, if we can afford its price.
   // Once we hold shares this round, each card also shows what we'd net if the ball lands on
   // its side: every share on that side pays 1, minus everything we paid this round, both sides.
-  // The price shown is what a buy would be charged if it were the only one in its batch
-  // ("costs"), so the two don't quite add up to 1. Buys are cleared together every tenth of a
-  // second, at one price a side, so with others buying in the same moment ours is charged a
-  // little more or less than what was showing.
+  // The price shown is what a buy is charged ("costs"), so the two don't quite add up to 1.
   const holding = me.shares.left + me.shares.right > 0;
   const costs = game.costs || game.prices;  // an older server sends no costs
   for (const buyButton of document.querySelectorAll(".side button")) {
@@ -174,10 +171,9 @@ async function post(path, body) {
   }
 }
 
-// Each buy button asks the server to buy one share on its side. The server answers once the
-// buy's batch has been cleared, a tenth of a second later at most, with our new points and
-// shares. We also say which frame we were showing, which the server only keeps for its log:
-// it tells an analysis what the player was looking at.
+// Each buy button asks the server to buy one share on its side at the current price.
+// The server answers with our new points and shares. We also say which frame we were showing,
+// which the server only keeps for its log: it tells an analysis what the player was looking at.
 for (const buyButton of document.querySelectorAll(".side button")) {
   buyButton.onclick = async () => {
     if (buyButton.getAttribute("aria-disabled") === "true") return;  // greyed out: betting closed, or can't afford it
@@ -470,17 +466,6 @@ function receiveGame(update) {
   render();
 }
 
-// The "price" message comes between two "game" messages while the ball is falling, whenever a
-// batch of buys has moved the price: [the frame every batch has been cleared up to, the left
-// side's price, what a left share costs, what a right share costs]. The right side's price is
-// 1 minus the left's.
-function receivePrice([frame, left, leftCost, rightCost]) {
-  if (!game || !game.dropping) return;
-  game.prices = { left, right: Math.round((1 - left) * 100) / 100 };
-  game.costs = { left: leftCost, right: rightCost };
-  render();
-}
-
 // Runs before every screen refresh. While the ball falls, draw the newest queued position
 // whose frame is due. Between drops, redraw the board so the bucket highlight fades smoothly.
 function play(now) {
@@ -510,8 +495,7 @@ async function init() {
 }
 
 // The server sends a stream of messages for as long as the page is open: a private
-// "me" message with our name, points and shares, the public "game" and "price" messages, and
-// the leaderboard.
+// "me" message with our name, points and shares, the public "game" message, and the leaderboard.
 // If the connection drops, the browser reconnects by itself. That is also how we follow
 // the game to a new server during an update: the old server ends the stream, the browser
 // connects again, and the new server carries on from the same frame.
@@ -532,7 +516,6 @@ function connect() {
   stream.addEventListener("me", (event) => { me = JSON.parse(event.data); clearResetErrors(); render(); showLeaderboard(); });
   stream.addEventListener("leaderboard", (event) => { leaderboard = JSON.parse(event.data); showLeaderboard(); });
   stream.addEventListener("game", (event) => receiveGame(JSON.parse(event.data)));
-  stream.addEventListener("price", (event) => receivePrice(JSON.parse(event.data)));
   // Our best-round card: when we connect, if we have one, and whenever a round becomes our new best.
   stream.addEventListener("card", (event) => {
     const message = JSON.parse(event.data);

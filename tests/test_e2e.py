@@ -12,7 +12,6 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 @pytest.mark.e2e
 @pytest.mark.parametrize("module, flags", [
     ("limits", []),
-    ("batches", []),
     ("round_log", []),
     ("round_log", ["--timing-column"]),
     ("round_log", ["--no-nudge-columns"]),

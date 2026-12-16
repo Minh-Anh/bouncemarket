@@ -1,11 +1,15 @@
 """What a share costs: a logarithmic market maker, where only the difference between the shares
-bought on each side counts, and buys are cleared in batches, every share in a batch at one price
-(see batch_costs()). Change it, and RULES_VERSION (in this package's __init__.py) with it.
+bought on each side counts, and every buy is charged the moment it arrives (costs_for_net()).
+Change it, and RULES_VERSION (in this package's __init__.py) with it.
+
+Rules version 5 cleared buys in batches instead, every share in a batch at one price (see
+batch_costs()). The game no longer does; batch_of() to batches() are kept so the analysis can
+still read back the rounds played that way.
 """
 import math
 
 PRICE_SOFTNESS = 7  # how many more shares one side needs than the other for its price to reach 0.73 (see prices_for()); higher makes each share move the price less
-BATCH_FRAMES = 6  # buys are cleared in batches this many frames long: 10 a second
+BATCH_FRAMES = 6  # how many frames long a batch was under rules version 5: 10 a second
 
 
 def left_chance(net):
@@ -153,8 +157,8 @@ def batches(buys, close_frame):
     counterparty's together, in any order: for each batch anything was bought in, a dict of
     "batch" (its number), "frame" (the frame it was cleared at), "net" (how far ahead the left was
     before it), "left" and "right" (the shares it bought on each side) and "costs" (what each
-    share was charged, see batch_costs()). The analysis and the best-round card work a round's
-    prices out again from this."""
+    share was charged, see batch_costs()). The analysis works the prices of a round played by
+    rules version 5 out again from this."""
     counts = {}
     for frame, side in buys:
         counts.setdefault(batch_of(frame), {"left": 0, "right": 0})[side] += 1
