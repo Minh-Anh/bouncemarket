@@ -100,9 +100,10 @@ def rules(row):
     version 4 lets that cost go up to 1.00, where 3 stopped at 0.99. Version 5 clears the buys
     in batches of pricing.BATCH_FRAMES frames, every share in a batch at one price for each side
     (pricing.batch_costs()), and a counterparty trader goes by the player buys of the batches
-    before its own; until then it saw every player buy made before its frame."""
+    before its own; until then it saw every player buy made before its frame. Version 5 was
+    dropped on 15 December 2026, and rounds since are played by version 4 again."""
     version = row.get("rules", 1)
-    if version not in (1, 2, 3, 4, 5) or version > RULES_VERSION:
+    if version not in (1, 2, 3, 4, 5) or version > max(RULES_VERSION, 5):
         raise SystemExit(f"round {row['id']} was played by rules version {version}, which this version of the code doesn't have")
     return version
 

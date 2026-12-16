@@ -57,6 +57,7 @@ def test_costs():
 
 
 def test_a_batch_is_charged_one_price():
+    # Rules version 5's pricing, kept for the analysis of the rounds played by it.
     # One share alone in a batch costs what it always did.
     for net in range(-60, 61):
         assert pricing.batch_costs(net, 1, 0)["left"] == pricing.costs_for_net(net)["left"]
@@ -126,29 +127,33 @@ def test_the_counterparty_is_the_same_every_time():
 def test_the_counterparty_makes_way_for_players():
     states, bucket, path, close_frame = drop()
     # Five different players have bought by frame 14: (frame, seen frame, player, side, price, points).
-    # The last of them is in the batch cleared at frame 18, and from then on no trader buys.
     buys = [(10 + player, None, player, "left", 0.5, 10) for player in range(counterparty.COUNTERPARTY_TRADERS)]
     traders = counterparty.Counterparty(path, close_frame, START_X)
     traders.advance(close_frame, buys)
-    assert all(frame < 18 for frame, side in traders.buys)
+    assert all(frame <= 14 for frame, side in traders.buys)
+    # Under rules version 5 the last of them was in the batch cleared at frame 18, and no trader bought from then on.
+    batched = counterparty.Counterparty(path, close_frame, START_X, batch_frames=pricing.BATCH_FRAMES)
+    batched.advance(close_frame, buys)
+    assert all(frame < 18 for frame, side in batched.buys)
 
 
-def test_the_counterparty_sees_a_buy_once_its_batch_is_cleared():
+def test_the_rules_5_counterparty_saw_a_buy_once_its_batch_was_cleared():
+    # Rules version 5 cleared buys in batches; the analysis still reads those rounds back.
     states, bucket, path, close_frame = drop()
-    alone = counterparty.Counterparty(path, close_frame, START_X)
+    alone = counterparty.Counterparty(path, close_frame, START_X, batch_frames=pricing.BATCH_FRAMES)
     alone.advance(close_frame, [])
     # One player pushes the right 20 shares up at frame 186, in the batch of frames 186 to 191.
     # A trader is due at frame 187, in that same batch, and can't have seen it yet.
     assert (187, "left") in alone.buys
     push = [(186, None, "pusher", "right", 0.5, 10)] * 20
-    traders = counterparty.Counterparty(path, close_frame, START_X)
+    traders = counterparty.Counterparty(path, close_frame, START_X, batch_frames=pricing.BATCH_FRAMES)
     traders.advance(close_frame, push)
     before = lambda buys: [buy for buy in buys if buy[0] < 192]
     assert before(traders.buys) == before(alone.buys) and traders.buys != alone.buys
-    # Rounds played before there were batches are read back with batches of one frame: the trader saw it at once.
-    old = counterparty.Counterparty(path, close_frame, START_X, batch_frames=1)
-    old.advance(close_frame, push)
-    assert before(old.buys) != before(alone.buys)
+    # Today's counterparty, as in rules versions 2 to 4, sees it at once.
+    now = counterparty.Counterparty(path, close_frame, START_X)
+    now.advance(close_frame, push)
+    assert before(now.buys) != before(alone.buys)
 
 
 def test_usernames():
